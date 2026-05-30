@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import backIcon from '../assets/logo-kembali.png'
 import namaIcon from '../assets/nama-pengguna.png'
 import teleponIcon from '../assets/nomor-telepon.png'
@@ -7,28 +7,30 @@ import laporanIcon from '../assets/logo-laporan.png'
 import kategoriIcon from '../assets/kategori.png'
 import deskripsiIcon from '../assets/deskripsi.png'
 import kirimIcon from '../assets/kirim.png'
+import { compressImageFile } from '../utils/imageSrc.js'
 
-function ReportPage({ user, onSubmit, onBack }) {
-  // Inisialisasi formulir dengan data user yang sudah login (Auto-fill cerdas)
-  const [form, setForm] = useState({
-    reporterName: user?.name || user?.fullName || user?.username || '',
-    phone: user?.phone || '+62',
-    category: '',
-    address: user?.address || '',
-    title: '',
-    description: '',
-    file: null,
-    filePreview: '',
-  })
+const initialForm = {
+  reporterName: '',
+  phone: '+62',
+  category: '',
+  address: '',
+  title: '',
+  description: '',
+  file: null,
+  filePreview: '',
+}
 
-  // Validasi: tombol submit baru aktif jika semua ini terisi
+function ReportPage({ onSubmit, onBack }) {
+  const [form, setForm] = useState(initialForm)
+
   const isComplete =
     form.reporterName.trim() &&
     form.phone.trim().length > 3 &&
     form.category.trim() &&
     form.address.trim() &&
     form.title.trim() &&
-    form.description.trim()
+    form.description.trim() &&
+    form.file
 
   /* NOMOR TELEPON WAJIB +62 */
   const handlePhoneChange = (e) => {
@@ -48,8 +50,8 @@ function ReportPage({ user, onSubmit, onBack }) {
     })
   }
 
-  /* FILE: Menangani gambar dan merubahnya menjadi Base64 */
-  const handleFile = (e) => {
+  /* FILE */
+  const handleFile = async (e) => {
     const file = e.target.files?.[0]
 
     if (!file) return
@@ -61,21 +63,27 @@ function ReportPage({ user, onSubmit, onBack }) {
       return
     }
 
-    const reader = new FileReader()
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Ukuran file maksimal 5MB.')
+      e.target.value = ''
+      return
+    }
 
-    reader.onload = () => {
+    try {
+      const preview = await compressImageFile(file)
       setForm((prev) => ({
         ...prev,
         file,
-        filePreview: reader.result, // Menyimpan format Base64 untuk dikirim ke Backend
+        filePreview: preview,
       }))
+    } catch {
+      alert('Gagal memproses gambar. Coba file lain.')
+      e.target.value = ''
     }
-
-    reader.readAsDataURL(file)
   }
 
-  /* SUBMIT: Meneruskan data ke App.jsx untuk dieksekusi */
-  const handleSubmit = (event) => {
+  /* SUBMIT */
+  const handleSubmit = async (event) => {
     event.preventDefault()
 
     if (!isComplete) {
@@ -83,17 +91,23 @@ function ReportPage({ user, onSubmit, onBack }) {
       return
     }
 
-    // Memetakan data sesuai dengan format yang diminta oleh App.jsx / Backend MySQL
-    const formData = {
-      judul: form.title,
-      deskripsi: form.description,
-      kategori: form.category,
-      alamat: form.address,
-      foto: form.filePreview // URL Base64 dari foto
-    }
+    try {
+      await onSubmit({
+        reporterName: form.reporterName,
+        phone: form.phone,
+        category: form.category,
+        title: form.title,
+        place: form.address,
+        description: form.description,
+        image: form.filePreview,
+      })
 
-    // Mengirim ke fungsi handleCreateReport di App.jsx
-    onSubmit(formData)
+      alert('Laporan berhasil dikirim ke desa.')
+      setForm(initialForm)
+      onBack()
+    } catch {
+      /* pesan error ditangani di App.jsx */
+    }
   }
 
   return (
@@ -256,7 +270,7 @@ function ReportPage({ user, onSubmit, onBack }) {
                 }
                 required
               />
-              <div className="report-textarea-count">{form.description.length}/1000</div>
+              <div className="report-textarea-count">0/1000</div>
             </div>
           </div>
 
@@ -283,7 +297,7 @@ function ReportPage({ user, onSubmit, onBack }) {
                 type="file"
                 accept="image/png,image/jpeg"
                 onChange={handleFile}
-                // Hapus required agar pengguna tetap bisa mengirim laporan tanpa foto jika tidak ada bukti
+                required
               />
             </div>
           </div>

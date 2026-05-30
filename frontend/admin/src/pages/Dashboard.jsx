@@ -1,28 +1,49 @@
-import { useMemo, useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import { useReports } from '../context/ReportsContext.jsx'
-import { REPORT_CATEGORIES } from '../data/categories.js'
+import { useMemo, useState, useRef, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
+import { useReports } from '../context/ReportsContext.jsx'
+import { useSession } from '../context/SessionContext.jsx'
+import { REPORT_CATEGORIES } from '../data/categories.js'
+import { linkGambarUntukExport } from '../utils/imageSrc.js'
 import '../App.css'
+
+function deskripsiRingkas(text, max = 140) {
+  const t = (text ?? '').replace(/\s+/g, ' ').trim()
+  if (t.length <= max) return t
+  return `${t.slice(0, max).trim()}…`
+}
 
 function IconSearch() {
   return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle
-        cx="11"
-        cy="11"
-        r="7"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+      <path d="M20 20l-3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconChevronDown() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconChevronRight() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconUser() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
       <path
-        d="M20 20l-3-3"
+        d="M6 20c0-3.314 2.686-6 6-6s6 2.686 6 6"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
@@ -31,59 +52,80 @@ function IconSearch() {
   )
 }
 
+function IconCalendar() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden className="dashboard__cal-ico">
+      <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconFolder() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M3 8a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconHourglass() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M8 4h8v4a4 4 0 01-4 4 4 4 0 01-4-4V4zM8 20h8v-4a4 4 0 00-4-4 4 4 0 00-4 4v4z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconCheckBox() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path d="M8 12l2.5 2.5L16 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconX() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export default function Dashboard() {
-  const [reports, setReports] = useState([])
-  const [stats, setStats] = useState({
-    total: 0,
-    belumDiterima: 0,
-    diproses: 0,
-    selesai: 0,
-    ditolak: 0,
-  })
-
-  useEffect(() => {
-  fetch("http://127.0.0.1:8000/api/pengaduan/")
-      .then(res => res.json())
-      .then(data => {
-const formatted = data.map((item) => ({
-  ...item,
-  tanggalLabel: new Date(
-    item.createdAt // <--- UBAH DI SINI (sebelumnya item.created_at)
-  ).toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }),
-}))
-
-  setReports(formatted)
-
-  setStats({
-    total: formatted.length,
-
-    belumDiterima: formatted.filter(
-      r => r.status === "Belum diterima"
-    ).length,
-
-    diproses: formatted.filter(
-      r => r.status === "Diproses"
-    ).length,
-
-    selesai: formatted.filter(
-      r => r.status === "Selesai"
-    ).length,
-
-    ditolak: formatted.filter(
-      r => r.status === "Ditolak"
-    ).length,
-  })
-})
-      .catch(err => console.log(err))
-  }, [])
+  const navigate = useNavigate()
+  const { user, logout } = useSession()
+  const { reports, stats, loading, error } = useReports()
 
   const [query, setQuery] = useState('')
   const [kategori, setKategori] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const userMenuRef = useRef(null)
+
+  const displayName = user?.username ?? 'Pengguna'
+
+  useEffect(() => {
+    function onDocClick(e) {
+      if (!userMenuRef.current?.contains(e.target)) {
+        setUserMenuOpen(false)
+      }
+    }
+    document.addEventListener('click', onDocClick)
+    return () => document.removeEventListener('click', onDocClick)
+  }, [])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -95,292 +137,296 @@ const formatted = data.map((item) => ({
 
       if (!q) return true
 
-     return (
-  (r.judul || '').toLowerCase().includes(q) ||
-  (r.alamat || '').toLowerCase().includes(q) ||
-  (r.pelapor || '').toLowerCase().includes(q) ||
-  (r.kategori || '').toLowerCase().includes(q)
-)
+      const u = (r.usernamePelapor ?? r.pelapor).toLowerCase()
+      return (
+        r.judul.toLowerCase().includes(q) ||
+        r.alamat.toLowerCase().includes(q) ||
+        r.pelapor.toLowerCase().includes(q) ||
+        u.includes(q) ||
+        r.kategori.toLowerCase().includes(q)
+      )
     })
   }, [reports, query, kategori])
 
-  // DOWNLOAD EXCEL
-  function handleDownloadExcel() {
-    const data = filtered.map((r) => ({
-      Tanggal: r.tanggalLabel,
-      Pelapor: r.pelapor,
-      Judul: r.judul,
-      Kategori: r.kategori,
-      Status: r.status,
-    }))
+  const statItems = useMemo(
+    () => [
+      {
+        key: 'total',
+        label: 'Total Laporan',
+        value: stats.total,
+        icon: IconFolder,
+        tone: 'blue',
+      },
+      {
+        key: 'belum',
+        label: 'Belum Diterima',
+        value: stats.belumDiterima ?? stats.belum_diterima ?? 0,
+        icon: IconHourglass,
+        tone: 'orange',
+      },
+      {
+        key: 'diterima',
+        label: 'Diterima',
+        value: stats.diterima ?? 0,
+        icon: IconCheckBox,
+        tone: 'blue',
+      },
+      {
+        key: 'diproses',
+        label: 'Diproses',
+        value: stats.diproses,
+        icon: IconHourglass,
+        tone: 'orange',
+      },
+      {
+        key: 'selesai',
+        label: 'Selesai',
+        value: stats.selesai,
+        icon: IconCheckBox,
+        tone: 'green',
+      },
+      {
+        key: 'ditolak',
+        label: 'Ditolak',
+        value: stats.ditolak,
+        icon: IconX,
+        tone: 'red',
+      },
+    ],
+    [stats],
+  )
 
-    const worksheet = XLSX.utils.json_to_sheet(data)
-    const workbook = XLSX.utils.book_new()
+  function handleDownloadFile() {
+    const headers = [
+      'ID',
+      'Judul',
+      'Nama Pelapor',
+      'Username Pelapor',
+      'Alamat',
+      'Deskripsi',
+      'Kategori',
+      'Status',
+      'Tanggal Laporan',
+      'Tanggal Update',
+      'Link Gambar (URL)',
+    ]
 
-    XLSX.utils.book_append_sheet(
-      workbook,
-      worksheet,
-      'Laporan'
-    )
+    const rows = filtered.map((r) => [
+      r.id,
+      r.judul,
+      r.pelapor,
+      r.usernamePelapor ?? r.pelapor,
+      r.alamat,
+      r.deskripsi,
+      r.kategori,
+      r.status,
+      r.tanggalLabel,
+      r.tanggalUpdateLabel ?? '',
+      linkGambarUntukExport(r),
+    ])
 
-    XLSX.writeFile(
-      workbook,
-      `data-laporan-${Date.now()}.xlsx`
-    )
+    const aoa = [headers, ...rows]
+    const ws = XLSX.utils.aoa_to_sheet(aoa)
+    ws['!cols'] = [
+      { wch: 6 },
+      { wch: 28 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 28 },
+      { wch: 40 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 16 },
+      { wch: 16 },
+      { wch: 56 },
+    ]
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Laporan')
+    XLSX.writeFile(wb, `laporan-aduin-${Date.now()}.xlsx`)
+  }
+
+  function handleLogout() {
+    setUserMenuOpen(false)
+    logout()
+    navigate('/login')
   }
 
   return (
     <div className="dashboard">
-      {/* STATISTIK */}
-      <section
-        className="dashboard__stats"
-        aria-label="Ringkasan laporan"
-      >
-        <article className="dashboard__stat-card">
-          <p className="dashboard__stat-label">
-            Total Laporan
-          </p>
-          <p className="dashboard__stat-value">
-            {stats.total}
-          </p>
-        </article>
+      <header className="dashboard__hero">
+        <div className="dashboard__hero-text">
+          <h1 className="dashboard__greeting">
+            Halo, <span className="dashboard__greeting-name">{displayName}</span>
+          </h1>
+          <p className="dashboard__subgreeting">Selamat datang kembali di ADUIN</p>
+        </div>
 
-        <article className="dashboard__stat-card">
-          <p className="dashboard__stat-label">
-            Belum diterima
-          </p>
-          <p className="dashboard__stat-value">
-            {stats.belumDiterima ??
-              stats.belum_diterima ??
-              0}
-          </p>
-        </article>
+        <div className="dashboard__hero-user" ref={userMenuRef}>
+          <button
+            type="button"
+            className="dashboard__user-chip"
+            aria-expanded={userMenuOpen}
+            aria-haspopup="true"
+            onClick={(e) => {
+              e.stopPropagation()
+              setUserMenuOpen((v) => !v)
+            }}
+          >
+            <span className="dashboard__user-chip-icon" aria-hidden>
+              <IconUser />
+            </span>
+            <span>{displayName}</span>
+            <IconChevronDown />
+          </button>
 
-        <article className="dashboard__stat-card">
-          <p className="dashboard__stat-label">
-            Diproses
-          </p>
-          <p className="dashboard__stat-value">
-            {stats.diproses}
-          </p>
-        </article>
+          {userMenuOpen ? (
+            <div className="dashboard__user-dropdown" role="menu">
+              <Link to="/profil" className="dashboard__user-dropdown-item" role="menuitem" onClick={() => setUserMenuOpen(false)}>
+                Profil
+              </Link>
+              <button type="button" className="dashboard__user-dropdown-item" role="menuitem" onClick={handleLogout}>
+                Keluar
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </header>
 
-        <article className="dashboard__stat-card">
-          <p className="dashboard__stat-label">
-            Selesai
-          </p>
-          <p className="dashboard__stat-value">
-            {stats.selesai}
-          </p>
-        </article>
-
-        <article className="dashboard__stat-card">
-          <p className="dashboard__stat-label">
-            Ditolak
-          </p>
-          <p className="dashboard__stat-value">
-            {stats.ditolak}
-          </p>
-        </article>
+      <section className="dashboard__stats" aria-label="Ringkasan laporan">
+        {statItems.map(({ key, label, value, icon: Ico, tone }) => (
+          <article key={key} className="dashboard__stat-card">
+            <div className="dashboard__stat-card-top">
+              <span className={`dashboard__stat-icon-square dashboard__stat-icon-square--${tone}`} aria-hidden>
+                <Ico />
+              </span>
+              <span className="dashboard__stat-card-label">{label}</span>
+            </div>
+            <p className="dashboard__stat-card-value">{value}</p>
+          </article>
+        ))}
       </section>
 
-      {/* TABLE WRAPPER + HEADER DI DALAM KOTAK */}
-      <div
-        role="region"
-        aria-label="Daftar laporan"
-      >
-        {/* HEADER DI DALAM KOTAK TABLE */}
-      
-        <div className="dashboard__table-header">
-          {/* KIRI */}
-          <div className="dashboard__header-left">
-            <h2 className="dashboard__section-title">
-              Data Laporan
-            </h2>
-          </div>
+      <div className="dashboard__riwayat" role="region" aria-label="Riwayat laporan">
+        {error ? (
+          <p className="login-page__error" style={{ marginBottom: '1rem' }}>
+            {error} — pastikan backend berjalan di port 8001.
+          </p>
+        ) : null}
+        {loading ? <p style={{ marginBottom: '1rem' }}>Memuat laporan…</p> : null}
+        <div className="dashboard__riwayat-bar">
+          <h2 className="dashboard__riwayat-title">Riwayat Laporan</h2>
 
-          {/* KANAN */}
-          <div className="dashboard__header-right">
-            {/* SEARCH */}
-            <label className="dashboard__search">
-              <span className="visually-hidden">
-                Cari laporan
+          <div className="dashboard__riwayat-tools">
+            <label className="dashboard__search dashboard__search--on-sage">
+              <span className="visually-hidden">Cari laporan</span>
+              <span className="dashboard__search-icon-wrap" aria-hidden>
+                <IconSearch />
               </span>
-
               <input
                 type="search"
-                className="aduin-input dashboard__search-input"
+                className="dashboard__search-input dashboard__search-input--white"
                 placeholder="Cari laporan..."
                 value={query}
-                onChange={(e) =>
-                  setQuery(e.target.value)
-                }
+                onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
               />
             </label>
 
-            {/* FILTER */}
-            <button
-              type="button"
-              className="dashboard__action-btn"
-              onClick={() =>
-                setFilterOpen((v) => !v)
-              }
-              aria-expanded={filterOpen}
-            >
+            <button type="button" className="dashboard__pill-btn" onClick={() => setFilterOpen((v) => !v)} aria-expanded={filterOpen}>
               Filter
             </button>
 
-            {/* DOWNLOAD */}
-            <button
-              type="button"
-              className="dashboard__action-btn"
-              onClick={handleDownloadExcel}
-            >
+            <button type="button" className="dashboard__pill-btn" onClick={handleDownloadFile}>
               Unduh File
             </button>
           </div>
         </div>
 
-        {/* FILTER PANEL */}
-        {filterOpen ? (
-          <div
-            className="dashboard__filter-panel"
-            role="region"
-            aria-label="Filter kategori"
-          >
-            <label className="dashboard__filter-field">
-              <span>Kategori</span>
-
-              <select
-                className="aduin-input dashboard__select"
-                value={kategori}
-                onChange={(e) =>
-                  setKategori(
-                    e.target.value
-                  )
-                }
-              >
-                <option value="">
-                  Semua kategori
+        <div className="dashboard__kategori-row">
+          <label className="dashboard__kategori-field">
+            <span className="dashboard__kategori-label">Kategori</span>
+            <select
+              id="dashboard-kategori"
+              className="dashboard__kategori-select"
+              value={kategori}
+              onChange={(e) => setKategori(e.target.value)}
+            >
+              <option value="">Semua kategori</option>
+              {REPORT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
                 </option>
+              ))}
+            </select>
+          </label>
 
-                {REPORT_CATEGORIES.map(
-                  (c) => (
-                    <option
-                      key={c}
-                      value={c}
-                    >
-                      {c}
-                    </option>
-                  )
-                )}
-              </select>
-            </label>
+          {filterOpen ? (
+            <button type="button" className="aduin-link dashboard__filter-reset" onClick={() => setKategori('')}>
+              Hapus filter kategori
+            </button>
+          ) : null}
+        </div>
 
-            {kategori ? (
-              <button
-                type="button"
-                className="aduin-link dashboard__filter-clear"
-                onClick={() =>
-                  setKategori('')
-                }
-              >
-                Hapus filter kategori
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* TABLE */}
-        <table className="dashboard__table">
-          <thead>
-            <tr>
-              <th scope="col">
-                Laporan
-              </th>
-
-              <th
-                scope="col"
-                className="dashboard__th-cat"
-              >
-                Kategori
-              </th>
-
-              <th
-                scope="col"
-                className="dashboard__th-status"
-              >
-                Status
-              </th>
-
-              <th scope="col">
-                Keterangan
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {filtered.map((r) => (
-              <tr key={r.id}>
-                {/* LAPORAN */}
-                <td>
-                  <div className="dashboard__cell-main">
-                    <span className="dashboard__date">
-                      {r.tanggalLabel}
-                    </span>
-
-                    <span className="dashboard__name">
-                      {r.pelapor}
-                    </span>
-
-                    <span className="dashboard__title">
-                      {r.judul}
-                    </span>
-
-                    <span className="dashboard__cat-mobile">
-                      {r.kategori}
-                    </span>
-                  </div>
-                </td>
-
-                {/* KATEGORI */}
-                <td className="dashboard__td-cat">
-                  {r.kategori}
-                </td>
-
-                {/* STATUS */}
-                <td className="dashboard__td-status">
-                  <span
-                    className={`dashboard__badge dashboard__badge--${badgeKind(
-                      r.status
-                    )}`}
-                  >
-                    {r.status}
-                  </span>
-                </td>
-
-                {/* DETAIL */}
-                <td>
-                  <Link
-                    to={`/laporan/${r.id}`}
-                    className="dashboard__detail-btn"
-                  >
-                    Detail Laporan
-                  </Link>
-                </td>
+        <div className="dashboard__table-scroll">
+          <table className="dashboard__table dashboard__table--aduin">
+            <thead>
+              <tr>
+                <th scope="col">Laporan</th>
+                <th scope="col" className="dashboard__th-cat">
+                  Kategori
+                </th>
+                <th scope="col" className="dashboard__th-status">
+                  Status
+                </th>
+                <th scope="col">Tanggal</th>
+                <th scope="col">Detail</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody>
+              {filtered.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <div className="dashboard__lap-cell">
+                      <div className="dashboard__lap-body">
+                        <div className="dashboard__lap-title-row">
+                          <span className="dashboard__lap-title">{r.judul}</span>
+                          <span className={`dashboard__badge dashboard__badge--${badgeKind(r.status)}`}>{r.status}</span>
+                        </div>
+                        <p className="dashboard__lap-meta">
+                          <IconCalendar />
+                          <span>
+                            {r.tanggalLabel}
+                            {r.waktuLabel ? ` • ${r.waktuLabel}` : ''}
+                          </span>
+                        </p>
+                        <p className="dashboard__lap-desc">{deskripsiRingkas(r.deskripsi)}</p>
+                        <p className="dashboard__lap-by">
+                          Dilaporkan oleh: <strong>{r.usernamePelapor ?? r.pelapor}</strong>
+                        </p>
+                        <span className="dashboard__cat-mobile">{r.kategori}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="dashboard__td-cat">{r.kategori}</td>
+                  <td className="dashboard__td-status">
+                    <span className={`dashboard__badge dashboard__badge--${badgeKind(r.status)} dashboard__badge--table`}>{r.status}</span>
+                  </td>
+                  <td className="dashboard__td-date">{r.tanggalLabel}</td>
+                  <td>
+                    <Link to={`/laporan/${r.id}`} className="dashboard__detail-btn">
+                      <span>Detail Laporan</span>
+                      <IconChevronRight />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* EMPTY */}
-      {filtered.length === 0 ? (
-        <p className="dashboard__empty">
-          Tidak ada laporan yang cocok
-        </p>
-      ) : null}
+      {filtered.length === 0 ? <p className="dashboard__empty">Tidak ada laporan yang cocok</p> : null}
     </div>
   )
 }
@@ -389,19 +435,14 @@ function badgeKind(status) {
   switch (status) {
     case 'Belum diterima':
       return 'new'
-
     case 'Diterima':
       return 'accepted'
-
     case 'Diproses':
       return 'progress'
-
     case 'Selesai':
       return 'done'
-
     case 'Ditolak':
       return 'bad'
-
     default:
       return 'new'
   }

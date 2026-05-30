@@ -9,7 +9,7 @@ import editIcon from '../assets/edit.png'
 import { useSession } from '../context/SessionContext.jsx'
 import '../App.css'
 
-// Data Dummy Diperlengkap Kembali
+// ── Data dummy – ganti dengan data real dari API/context kamu ──
 const DUMMY_AKTIVITAS = [
   { id: 1, aksi: 'Laporan #128 diverifikasi', waktu: '5 menit lalu' },
   { id: 2, aksi: 'Laporan #127 ditandai selesai', waktu: '1 jam lalu' },
@@ -24,207 +24,283 @@ const DUMMY_INSIGHT = {
 }
 
 export default function Profile() {
-  const { user, login } = useSession()
+  const { user } = useSession()
 
-  // State Data Tersimpan
-  const [photo, setPhoto] = useState(() => localStorage.getItem('adminProfilePhoto') || null)
-  const [nama, setNama] = useState(user?.username || 'Admin')
-
-  // State Pratinjau
-  const [tempPhoto, setTempPhoto] = useState(photo)
-  const [tempNama, setTempNama] = useState(nama)
-  
-  const [isEditingNama, setIsEditingNama] = useState(false)
+  // ── Foto ──
+  const [photo, setPhoto] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const fileInputRef = useRef(null)
   const menuRef = useRef(null)
+
+  // ── Nama ──
+  const [nama, setNama] = useState('Admin')
+  const [editNama, setEditNama] = useState(false)
+  const [namaTemp, setNamaTemp] = useState(nama)
   const namaInputRef = useRef(null)
 
-  // Ganti Foto dengan Pembatas Ukuran (Maksimal 2MB)
+  // ── Avatar handlers ──
+  const handleAvatarClick = (e) => {
+    e.stopPropagation()
+    if (!photo) fileInputRef.current?.click()
+    else setMenuOpen((prev) => !prev)
+  }
+
   const handleChangePhoto = (e) => {
     const file = e.target.files[0]
     if (file) {
-      // Validasi: Tolak file yang lebih besar dari 2MB agar LocalStorage tidak jebol
-      if (file.size > 2 * 1024 * 1024) {
-        alert('❌ Gagal! Ukuran foto terlalu besar. Maksimal ukuran foto adalah 2MB agar dapat tersimpan.')
-        e.target.value = '' // Reset input
-        return
-      }
-
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setTempPhoto(reader.result)
-        setMenuOpen(false)
-      }
-      reader.readAsDataURL(file)
+      if (photo) URL.revokeObjectURL(photo)
+      setPhoto(URL.createObjectURL(file))
+      setMenuOpen(false)
+      e.target.value = ''
     }
   }
 
-  // Tombol Simpan Global dengan Proteksi Error (Try-Catch)
-  const handleSaveAll = () => {
-    try {
-      if (tempPhoto) {
-        localStorage.setItem('adminProfilePhoto', tempPhoto)
-        setPhoto(tempPhoto)
-      } else {
-        localStorage.removeItem('adminProfilePhoto')
-        setPhoto(null)
-      }
-
-      const finalNama = tempNama.trim() || 'Admin'
-      setNama(finalNama)
-      const updatedUser = { ...user, username: finalNama }
-      login(updatedUser)
-      localStorage.setItem('currentUser', JSON.stringify(updatedUser))
-
-      alert('✅ Profil berhasil diperbarui secara permanen!')
-    } catch (error) {
-      console.error('Gagal menyimpan ke LocalStorage:', error)
-      alert('❌ Memori browser penuh! Penyimpanan gagal. Cobalah menggunakan foto dengan ukuran/resolusi yang lebih kecil (di bawah 1MB).')
-    }
-  }
-
-  const handleRemovePhoto = () => {
-    setTempPhoto(null)
+  const handleRemovePhoto = (e) => {
+    e.stopPropagation()
+    if (photo) URL.revokeObjectURL(photo)
+    setPhoto(null)
     setMenuOpen(false)
   }
 
+  const handleReplacePhoto = (e) => {
+    e.stopPropagation()
+    fileInputRef.current?.click()
+  }
+
+  // ── Nama handlers ──
+  const startEditNama = () => {
+    setNamaTemp(nama)
+    setEditNama(true)
+  }
+
+  const saveNama = () => {
+    const trimmed = namaTemp.trim()
+    if (trimmed) setNama(trimmed)
+    setEditNama(false)
+  }
+
+  const cancelNama = () => {
+    setNamaTemp(nama)
+    setEditNama(false)
+  }
+
+  // auto focus
   useEffect(() => {
-    if (isEditingNama) namaInputRef.current?.focus()
-  }, [isEditingNama])
+    if (editNama) namaInputRef.current?.focus()
+  }, [editNama])
+
+  // close avatar menu outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false)
+      }
+    }
+
+    window.addEventListener('click', handler)
+    return () => window.removeEventListener('click', handler)
+  }, [])
 
   return (
     <div className="profile-page">
-      {/* ── BAGIAN HEADER: PROFIL & TOMBOL SIMPAN ── */}
-      <div className="profile-page__header" style={{ paddingBottom: '30px' }}>
-        
-        <div className="profile-page__avatar-wrap">
-          <div className="profile-page__avatar" onClick={() => tempPhoto ? setMenuOpen(!menuOpen) : fileInputRef.current.click()}>
-            <img src={tempPhoto || defaultAvatar} alt="avatar" className="profile-page__img" style={{ objectFit: 'cover' }} />
-            <div className="profile-page__avatar-overlay">
-              <img src={editIcon} alt="Edit" className="profile-page__avatar-edit-icon" />
-            </div>
-          </div>
-          
-          {menuOpen && (
-            <div className="profile-page__menu" ref={menuRef}>
-              <button onClick={() => { fileInputRef.current.click(); setMenuOpen(false); }}>Ganti Foto</button>
-              <button onClick={handleRemovePhoto} style={{ color: 'red' }}>Hapus Foto</button>
-            </div>
-          )}
-        </div>
 
-        <div className="profile-page__identity">
-          {isEditingNama ? (
-            <div className="profile-page__nama-edit">
-              <input 
-                ref={namaInputRef} 
-                className="profile-page__nama-input" 
-                value={tempNama} 
-                onChange={(e) => setTempNama(e.target.value)} 
-                onBlur={() => setIsEditingNama(false)}
-                onKeyDown={(e) => e.key === 'Enter' && setIsEditingNama(false)}
+      {/* ════════════════════════════════
+          HEADER PROFILE
+      ════════════════════════════════ */}
+      <div className="profile-page__header">
+
+        {/* Avatar */}
+        <div className="profile-page__avatar-wrap">
+          <div className="profile-page__avatar" onClick={handleAvatarClick}>
+            <img
+              src={photo || defaultAvatar}
+              alt="avatar"
+              className="profile-page__img"
+            />
+
+            <div className="profile-page__avatar-overlay">
+              <img
+                src={editIcon}
+                alt="Edit Foto"
+                className="profile-page__avatar-edit-icon"
               />
             </div>
-          ) : (
-            <div className="profile-page__nama-display">
-              <h1 className="profile-page__name">{tempNama}</h1>
-              <button className="profile-page__edit-btn" onClick={() => setIsEditingNama(true)}>
-                <img src={editIcon} alt="Edit" className="profile-page__edit-icon" />
+          </div>
+
+          {menuOpen && (
+            <div
+              className="profile-page__menu"
+              ref={menuRef}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button onClick={handleReplacePhoto}>
+                Ganti Foto
+              </button>
+
+              <button onClick={handleRemovePhoto}>
+                Hapus Foto
               </button>
             </div>
           )}
-          
-          <p className="profile-page__email">{user?.email ?? 'admin@aduin.desa.id'}</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginTop: '10px' }}>
-            <span className="profile-page__badge">Administrator</span>
-            <button 
-              onClick={handleSaveAll}
-              className="aduin-btn"
-              style={{ 
-                padding: '8px 20px', 
-                fontSize: '14px', 
-                backgroundColor: '#2d6a4f', 
-                color: 'white',
-                borderRadius: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-              }}
-            >
-              <span>💾 Simpan Profil</span>
-            </button>
-          </div>
+        </div>
+
+        {/* Nama + Email */}
+        <div className="profile-page__identity">
+
+          {editNama ? (
+            <div className="profile-page__nama-edit">
+              <input
+                ref={namaInputRef}
+                className="profile-page__nama-input"
+                value={namaTemp}
+                onChange={(e) => setNamaTemp(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveNama()
+                  if (e.key === 'Escape') cancelNama()
+                }}
+                maxLength={40}
+              />
+
+              <div className="profile-page__nama-actions">
+                <button className="btn-save" onClick={saveNama}>
+                  Simpan
+                </button>
+
+                <button className="btn-cancel" onClick={cancelNama}>
+                  Batal
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="profile-page__nama-display">
+              <h1 className="profile-page__name">{nama}</h1>
+
+              <button
+                className="profile-page__edit-btn"
+                onClick={startEditNama}
+                title="Edit nama"
+              >
+                <img
+                  src={editIcon}
+                  alt="Edit"
+                  className="profile-page__edit-icon"
+                />
+              </button>
+            </div>
+          )}
+
+          <p className="profile-page__email">
+            {user?.email ?? 'admin@gmail.com'}
+          </p>
+
+          <span className="profile-page__badge">
+            Administrator
+          </span>
+
         </div>
       </div>
 
-      <input type="file" accept="image/*" ref={fileInputRef} onChange={handleChangePhoto} hidden />
+      {/* Hidden File Input */}
+      <input
+        type="file"
+        accept="image/*"
+        ref={fileInputRef}
+        onChange={handleChangePhoto}
+        hidden
+      />
 
-      {/* ── BAGIAN BAWAH: KARTU RIWAYAT & KARTU INSIGHT ── */}
+      {/* ════════════════════════════════
+          BAWAH
+      ════════════════════════════════ */}
       <div className="profile-page__bottom">
-        
-        {/* KARTU 1: RIWAYAT AKTIVITAS */}
+
+        {/* Riwayat Aktivitas */}
         <section className="profile-page__activity">
           <h2 className="section-title profile-page__section-with-icon">
-            <img src={riwayatIcon} alt="Riwayat" className="section-icon" />
+            <img
+              src={riwayatIcon}
+              alt="Riwayat"
+              className="section-icon"
+            />
             Riwayat Aktivitas Terbaru
           </h2>
+
           <ul className="activity-list">
             {DUMMY_AKTIVITAS.map((item) => (
               <li key={item.id} className="activity-list__item">
                 <span className="activity-list__dot" />
+
                 <div className="activity-list__content">
-                  <p className="activity-list__aksi">{item.aksi}</p>
-                  <span className="activity-list__waktu">{item.waktu}</span>
+                  <p className="activity-list__aksi">
+                    {item.aksi}
+                  </p>
+
+                  <span className="activity-list__waktu">
+                    {item.waktu}
+                  </span>
                 </div>
               </li>
             ))}
           </ul>
         </section>
-
-        {/* KARTU 2: INSIGHT LAPORAN (DIKEMBALIKAN) */}
+        {/* Insight */}
         <section className="profile-page__insight">
           <h2 className="section-title profile-page__section-with-icon">
-            <img src={insightIcon} alt="Insight" className="section-icon" />
+            <img
+              src={insightIcon}
+              alt="Insight"
+              className="section-icon"
+            />
             Insight Laporan
           </h2>
 
+          {/* Kategori */}
           <div className="insight-card">
             <div className="insight-card__icon">
-              <img src={kategoriTerbanyakIcon} alt="Kategori Terbanyak" />
+              <img
+                src={kategoriTerbanyakIcon}
+                alt="Kategori Terbanyak"
+              />
             </div>
+
             <div className="insight-card__body">
               <span className="insight-card__label">
                 Laporan terbanyak{' '}
               </span>
+
               <span className="insight-card__value">
                 {DUMMY_INSIGHT.kategoriTerbanyak}
               </span>
             </div>
           </div>
 
+          {/* Dusun */}
           <div className="insight-card">
             <div className="insight-card__icon">
-              <img src={dusunIcon} alt="Dusun Tertinggi" />
+              <img
+                src={dusunIcon}
+                alt="Dusun Tertinggi"
+              />
             </div>
+
             <div className="insight-card__body">
               <span className="insight-card__label">
                 Dusun aduan tertinggi{' '}
               </span>
+
               <span className="insight-card__value">
                 {DUMMY_INSIGHT.dusunTertinggi}
               </span>
             </div>
           </div>
 
-          <Link to="/dashboard" className="profile-page__nav-link insight-card__link">
+          <Link
+            to="/dashboard"
+            className="profile-page__nav-link insight-card__link"
+          >
             Lihat semua laporan →
           </Link>
         </section>
-
       </div>
     </div>
   )

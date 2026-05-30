@@ -1,216 +1,305 @@
-import { useMemo, useState, useEffect } from 'react'
-import axios from 'axios'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import BottomNav from './components/BottomNav'
+import MobileAppBar from './components/MobileAppBar'
 import HomePage from './pages/HomePage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import ProfilePage from './pages/ProfilePage'
 import ReportPage from './pages/ReportPage'
 import SignUpPage from './pages/SignUpPage'
-import { INITIAL_USER, INITIAL_REPORTS } from './constants/mockData'
+import { apiRequest } from './api/client.js'
+import { normalizeImageSrc } from './utils/imageSrc.js'
+import { INITIAL_USER } from './constants/mockData'
 import './App.css'
 
+const SESSION_KEY = 'aduin_public_session'
+
+function readStoredSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function mapApiUserToState(apiUser, extra = {}) {
+  return {
+    ...INITIAL_USER,
+    id: apiUser.id,
+    name: apiUser.nama || apiUser.username,
+    username: apiUser.username,
+    email: apiUser.email,
+    phone: apiUser.telepon || extra.phone || '',
+    address: extra.address || '',
+    photo: extra.photo || '',
+    role: 'Pelapor',
+  }
+}
+
 function App() {
-  const [registeredUsers, setRegisteredUsers] = useState(() => {
-    const savedUsers = localStorage.getItem('aduin_public_users')
-    return savedUsers ? JSON.parse(savedUsers) : []
+  const [screen, setScreen] = useState('landing')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [booting, setBooting] = useState(true)
+
+  const [user, setUser] = useState({
+    ...INITIAL_USER,
+    name: '',
+    username: '',
+    password: '',
+    email: '',
+    address: '',
+    phone: '',
   })
 
-  const [user, setUser] = useState(() => {
-    const savedSession = localStorage.getItem('aduin_public_session')
-    return savedSession ? JSON.parse(savedSession) : {
-      ...INITIAL_USER,
-      name: '', username: '', password: '', email: '', address: '', phone: '', photo: ''
+  const [reports, setReports] = useState([])
+
+  const fetchMyReports = useCallback(async (userId) => {
+    if (!userId) {
+      setReports([])
+      return
     }
-  })
+    const data = await apiRequest(`/api/pengaduan/user/${userId}`)
+    const list = Array.isArray(data) ? data : []
+    setReports(
+      list.map((r) => ({
+        ...r,
+        image: normalizeImageSrc(r.image),
+      })),
+    )
+  }, [])
 
-  const [screen, setScreen] = useState(() => {
-    const savedSession = localStorage.getItem('aduin_public_session')
-    return savedSession && JSON.parse(savedSession).username ? 'home' : 'landing'
-  })
+  useEffect(() => {
+    const stored = readStoredSession()
+    if (!stored?.id) {
+      setBooting(false)
+      return
+    }
 
-  const [reports, setReports] = useState([]) 
+    const restored = mapApiUserToState(stored, {
+      address: stored.address,
+      phone: stored.telepon || stored.phone,
+      photo: stored.photo,
+    })
+    setUser(restored)
+
+    fetchMyReports(stored.id)
+      .then(() => setScreen('home'))
+      .catch(() => {
+        localStorage.removeItem(SESSION_KEY)
+      })
+      .finally(() => setBooting(false))
+  }, [fetchMyReports])
 
   const greeting = useMemo(() => {
     if (!user.username) return 'Halo'
     return `Halo, ${user.username}`
   }, [user.username])
 
-  useEffect(() => {
-    if (screen === 'home') {
-      const fetchReports = async () => {
-        try {
-          const response = await axios.get("http://127.0.0.1:8000/api/pengaduan/")
-          
-          const formattedReports = response.data.map(item => ({
-            ...item,
-            tanggal: new Date(item.createdAt).toLocaleDateString('id-ID', {
-              day: 'numeric', month: 'long', year: 'numeric'
-            }),
-            tanggalLabel: new Date(item.createdAt).toLocaleDateString('id-ID', {
-              day: 'numeric', month: 'long', year: 'numeric'
-            }),
-            catatan: item.catatan || '',
-            tanggapan: item.catatan || '', 
-            catatanAdmin: item.catatan || '' 
-          }))
-          
-          setReports(formattedReports)
-        } catch (error) {
-          console.error("Gagal terhubung ke backend...", error)
-          if (reports.length === 0) setReports(INITIAL_REPORTS || [])
-        }
-      }
-      fetchReports()
+  const persistSession = (apiUser, extra = {}) => {
+    const payload = {
+      id: apiUser.id,
+      username: apiUser.username,
+      nama: apiUser.nama,
+      email: apiUser.email,
+      telepon: apiUser.telepon || extra.phone || '',
+      address: extra.address || '',
+      photo: extra.photo || '',
     }
-  }, [screen])
-
-  const handleLogin = ({ username, password }) => {
-    let foundUser = registeredUsers.find(
-      (item) => item.username === username.trim() && item.password === password
-    )
-
-    if (!foundUser) {
-      foundUser = {
-        fullName: username.trim(),
-        username: username.trim(),
-        password: password,
-        email: `${username.trim()}@aduin.com`,
-        address: '',
-        phone: '',
-        photo: '',
-      }
-      
-      const updatedUsers = [...registeredUsers, foundUser]
-      setRegisteredUsers(updatedUsers)
-      localStorage.setItem('aduin_public_users', JSON.stringify(updatedUsers))
-    }
-
-    const sessionData = {
-      ...INITIAL_USER,
-      name: foundUser.fullName,
-      username: foundUser.username,
-      password: foundUser.password,
-      email: foundUser.email,
-      address: foundUser.address || '',
-      phone: foundUser.phone || '',
-      photo: foundUser.photo || '',
-      role: 'Pelapor',
-    }
-
-    setUser(sessionData)
-    localStorage.setItem('aduin_public_session', JSON.stringify(sessionData))
-    
-    alert(`Selamat datang, ${foundUser.username}!`)
-    setScreen('home')
+    localStorage.setItem(SESSION_KEY, JSON.stringify(payload))
+    return mapApiUserToState(apiUser, extra)
   }
 
-  const handleSignUp = ({ fullName, username, email, password }) => {
-    const cleanUsername = username.trim()
-    const isUsernameExist = registeredUsers.some((item) => item.username === cleanUsername)
+  const handleLogin = async ({ username, password }) => {
+    try {
+      const res = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: username.trim(), password }),
+      })
 
-    if (isUsernameExist) {
-      alert('Username sudah digunakan. Coba username lain.')
+      if (res.user?.role !== 'MASYARAKAT') {
+        alert('Gunakan akun warga untuk masuk di aplikasi ini.')
+        return
+      }
+
+      const nextUser = persistSession(res.user)
+      setUser(nextUser)
+      await fetchMyReports(res.user.id)
+      alert(`Selamat datang, ${res.user.username}!`)
+      setScreen('home')
+    } catch (err) {
+      alert(err.message || 'Login gagal')
+    }
+  }
+
+  const handleSignUp = async ({ fullName, username, email, password }) => {
+    try {
+      await apiRequest('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: username.trim(),
+          email,
+          password,
+          nama: fullName?.trim() || username.trim(),
+        }),
+      })
+      alert('Pendaftaran berhasil! Silakan login.')
+      setScreen('login')
+    } catch (err) {
+      alert(err.message || 'Pendaftaran gagal')
+    }
+  }
+
+  const handleSubmitReport = async (report) => {
+    if (!user.id) {
+      alert('Silakan login terlebih dahulu.')
+      setScreen('login')
       return
     }
 
-    const cleanEmail = email.includes('@gmail.com') ? email.trim() : `${email.trim()}@gmail.com`
-
-    const newUser = {
-      fullName: fullName?.trim() || cleanUsername,
-      username: cleanUsername,
-      email: cleanEmail,
-      password,
-      address: '',
-      phone: '',
-      photo: '',
-    }
-
-    const updatedUsers = [...registeredUsers, newUser]
-    setRegisteredUsers(updatedUsers)
-    localStorage.setItem('aduin_public_users', JSON.stringify(updatedUsers))
-
-    alert('Pendaftaran berhasil! Silakan login.')
-    setScreen('login')
-  }
-
-  // =================================================================
-  // FITUR BARU: Mengirim Laporan Baru ke Database MySQL (Backend)
-  // =================================================================
-  const handleCreateReport = async (formData) => {
     try {
-      const payload = {
-        judul: formData.judul,
-        deskripsi: formData.deskripsi,
-        kategori: formData.kategori || 'Lainnya',
-        alamat: formData.alamat || user.address || 'Lokasi tidak disebutkan',
-        foto: formData.foto || null,
-        pelapor_nama: user.name || user.fullName || user.username,
-        pelapor_username: user.username
-      };
+      const res = await apiRequest('/api/pengaduan', {
+        method: 'POST',
+        body: JSON.stringify({
+          userId: user.id,
+          judul: report.title,
+          deskripsi: report.description,
+          kategori: report.category,
+          alamat: report.place,
+          foto: report.image || null,
+          pelapor_nama: report.reporterName,
+          pelapor_username: user.username,
+        }),
+      })
 
-      const response = await axios.post("http://127.0.0.1:8000/api/pengaduan", payload);
-      
-      if (response.status === 201) {
-        alert('🚀 Laporan berhasil dikirim dan masuk ke server desa!');
-        setScreen('home'); 
+      const created = {
+        ...res.data,
+        image: normalizeImageSrc(res.data?.image),
       }
-    } catch (error) {
-      console.error("Gagal mengirim laporan:", error);
-      alert("Terjadi kesalahan saat mengirim laporan ke server. Silakan coba lagi.");
+      setReports((prev) => [created, ...prev])
+      setScreen('home')
+    } catch (err) {
+      alert(err.message || 'Gagal mengirim laporan')
+      throw err
     }
   }
 
-  const handleDeleteReport = (id) => {
+  const handleDeleteReport = async (id) => {
     const confirmDelete = window.confirm('Hapus laporan ini?')
-    if (!confirmDelete) return
-    setReports((prev) => prev.filter((item) => item.id !== id))
+    if (!confirmDelete || !user.id) return
+
+    try {
+      await apiRequest(`/api/pengaduan/${id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ userId: user.id }),
+      })
+      setReports((prev) => prev.filter((item) => item.id !== id))
+    } catch (err) {
+      alert(err.message || 'Gagal menghapus laporan')
+    }
   }
 
   const handlePhotoChange = (imageUrl) => {
-    const updatedUser = { ...user, photo: imageUrl }
-    setUser(updatedUser)
-    localStorage.setItem('aduin_public_session', JSON.stringify(updatedUser))
-
-    const updatedUsers = registeredUsers.map((item) =>
-      item.username === user.username ? { ...item, photo: imageUrl } : item
-    )
-    setRegisteredUsers(updatedUsers)
-    localStorage.setItem('aduin_public_users', JSON.stringify(updatedUsers))
+    setUser((prev) => ({ ...prev, photo: imageUrl }))
+    const stored = readStoredSession()
+    if (stored) {
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ ...stored, photo: imageUrl }),
+      )
+    }
   }
 
-  const handleUpdateProfile = ({ address, phone }) => {
-    const updatedUser = { ...user, address, phone }
-    setUser(updatedUser)
-    localStorage.setItem('aduin_public_session', JSON.stringify(updatedUser))
+  const handleUpdateProfile = async ({ address, phone }) => {
+    if (!user.id) return
 
-    const updatedUsers = registeredUsers.map((item) =>
-      item.username === user.username ? { ...item, address, phone } : item
-    )
-    setRegisteredUsers(updatedUsers)
-    localStorage.setItem('aduin_public_users', JSON.stringify(updatedUsers))
-    alert('Profil berhasil diperbarui!')
+    try {
+      await apiRequest(`/api/users/${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          telepon: phone,
+          alamat: address,
+        }),
+      })
+
+      setUser((prev) => ({ ...prev, address, phone }))
+      const stored = readStoredSession()
+      if (stored) {
+        localStorage.setItem(
+          SESSION_KEY,
+          JSON.stringify({ ...stored, telepon: phone, address }),
+        )
+      }
+      alert('Profil berhasil diperbarui!')
+    } catch (err) {
+      alert(err.message || 'Gagal memperbarui profil')
+    }
   }
 
   const handleLogout = () => {
-    localStorage.removeItem('aduin_public_session')
+    localStorage.removeItem(SESSION_KEY)
     setScreen('landing')
-    setUser({ ...INITIAL_USER, name: '', username: '', password: '', email: '', address: '', phone: '' })
+    setReports([])
+    setUser({
+      ...INITIAL_USER,
+      name: '',
+      username: '',
+      password: '',
+      email: '',
+      address: '',
+      phone: '',
+    })
   }
 
-  const myReports = reports || []
+  const myReports = reports
 
   const stats = [
     { label: 'Total Laporan', value: myReports.length },
-    { label: 'Diproses', value: myReports.filter((item) => (item.status || '').toLowerCase() === 'diproses').length },
-    { label: 'Selesai', value: myReports.filter((item) => (item.status || '').toLowerCase() === 'selesai').length },
-    { label: 'Ditolak', value: myReports.filter((item) => (item.status || '').toLowerCase() === 'ditolak').length },
+    {
+      label: 'Diproses',
+      value: myReports.filter(
+        (item) => (item.status || '').toLowerCase() === 'diproses',
+      ).length,
+    },
+    {
+      label: 'Selesai',
+      value: myReports.filter(
+        (item) => (item.status || '').toLowerCase() === 'selesai',
+      ).length,
+    },
+    {
+      label: 'Ditolak',
+      value: myReports.filter(
+        (item) => (item.status || '').toLowerCase() === 'ditolak',
+      ).length,
+    },
   ]
 
+  const navigateInApp = (next) => {
+    setMobileNavOpen(false)
+    setScreen(next)
+  }
+
   const screens = {
-    landing: <LandingPage onLogin={() => setScreen('login')} onSignup={() => setScreen('signup')} />,
-    login: <LoginPage onSubmit={handleLogin} onSignup={() => setScreen('signup')} />,
-    signup: <SignUpPage onSubmit={handleSignUp} onLogin={() => setScreen('login')} />,
+    landing: (
+      <LandingPage
+        onLogin={() => setScreen('login')}
+        onSignup={() => setScreen('signup')}
+      />
+    ),
+    login: (
+      <LoginPage
+        onSubmit={handleLogin}
+        onSignup={() => setScreen('signup')}
+      />
+    ),
+    signup: (
+      <SignUpPage
+        onSubmit={handleSignUp}
+        onLogin={() => setScreen('login')}
+      />
+    ),
     home: (
       <HomePage
         greeting={greeting}
@@ -218,21 +307,19 @@ function App() {
         stats={stats}
         reports={myReports}
         onDeleteReport={handleDeleteReport}
-        onOpenProfile={() => setScreen('profile')}
+        onOpenProfile={() => navigateInApp('profile')}
       />
     ),
     report: (
-      // Menyuntikkan fungsi handleCreateReport ke komponen ReportPage
       <ReportPage
-        user={user}
-        onSubmit={handleCreateReport} 
-        onBack={() => setScreen('home')}
+        onSubmit={handleSubmitReport}
+        onBack={() => navigateInApp('home')}
       />
     ),
     profile: (
       <ProfilePage
         user={user}
-        onBack={() => setScreen('home')}
+        onBack={() => navigateInApp('home')}
         onPhotoChange={handlePhotoChange}
         onUpdateProfile={handleUpdateProfile}
       />
@@ -241,10 +328,48 @@ function App() {
 
   const showNav = ['home', 'report', 'profile'].includes(screen)
 
+  useEffect(() => {
+    setMobileNavOpen(false)
+  }, [screen])
+
+  if (booting) {
+    return (
+      <div className="public-app">
+        <main className="public-main">
+          <p className="report-empty">Memuat…</p>
+        </main>
+      </div>
+    )
+  }
+
   return (
-    <div className={`public-app${showNav ? ' public-app--with-nav' : ''}`}>
+    <div
+      className={`public-app${
+        showNav ? ' public-app--with-nav' : ''
+      }`}
+    >
+      {showNav ? (
+        <MobileAppBar
+          user={user}
+          onOpenMenu={() => setMobileNavOpen(true)}
+          onOpenProfile={() => navigateInApp('profile')}
+        />
+      ) : null}
+
       <main className="public-main">{screens[screen]}</main>
-      {showNav && <BottomNav screen={screen} onNavigate={setScreen} onLogout={handleLogout} />}
+
+      {showNav && (
+        <BottomNav
+          screen={screen}
+          onNavigate={navigateInApp}
+          onLogout={() => {
+            setMobileNavOpen(false)
+            handleLogout()
+          }}
+          mobileOpen={mobileNavOpen}
+          onMobileClose={() => setMobileNavOpen(false)}
+        />
+      )}
     </div>
   )
 }

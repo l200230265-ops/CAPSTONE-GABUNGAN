@@ -1,42 +1,50 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// === MENGIMPOR CONTROLLER YANG SUDAH KITA BUAT ===
+app.use(
+  '/api/files',
+  express.static(path.join(__dirname, '../uploads'), {
+    maxAge: '7d',
+    fallthrough: false,
+  }),
+);
+
 const { getAllPengaduan, updatePengaduan, deletePengaduan } = require('./controllers/admin/pengaduanController');
 const { getAllUsers, deleteUser } = require('./controllers/admin/userController');
-const { createPengaduan } = require('./controllers/public/pengaduanController');
+const { getMyPengaduan, createPengaduan, deleteMyPengaduan } = require('./controllers/public/pengaduanController');
+const { updateProfile } = require('./controllers/public/userController');
+const { register, login } = require('./controllers/auth/authController');
 
-// ==========================================
-// 1. URL API UNTUK ADMIN (Dikelompokkan)
-// ==========================================
-const adminRouter = express.Router();
+const apiRouter = express.Router();
 
-// URL untuk manajemen laporan
-adminRouter.get('/pengaduan', getAllPengaduan);           // GET: Ambil semua data
-adminRouter.put('/pengaduan/:id', updatePengaduan);       // PUT: Edit/Tanggapi laporan (butuh ID)
-adminRouter.delete('/pengaduan/:id', deletePengaduan);    // DELETE: Hapus laporan (butuh ID)
+// Auth
+apiRouter.post('/auth/register', register);
+apiRouter.post('/auth/login', login);
 
-// URL untuk manajemen user
-adminRouter.get('/users', getAllUsers);                   // GET: Ambil semua warga
-adminRouter.delete('/users/:id', deleteUser);             // DELETE: Hapus warga (butuh ID)
+// Admin — semua laporan
+apiRouter.get('/pengaduan', getAllPengaduan);
+apiRouter.put('/pengaduan/:id', updatePengaduan);
+apiRouter.delete('/pengaduan/:id', deletePengaduan);
 
-app.use('/api', adminRouter);
+// Admin — user warga
+apiRouter.get('/users', getAllUsers);
+apiRouter.delete('/users/:id', deleteUser);
 
+// Masyarakat — laporan milik sendiri
+apiRouter.get('/pengaduan/user/:userId', getMyPengaduan);
+apiRouter.post('/pengaduan', createPengaduan);
+apiRouter.delete('/pengaduan/:id', deleteMyPengaduan);
 
-// ==========================================
-// 2. URL API UNTUK MASYARAKAT (PUBLIC)
-// ==========================================
-const publicRouter = express.Router();
+// Masyarakat — profil
+apiRouter.patch('/users/:id', updateProfile);
 
-// URL untuk membuat laporan baru
-publicRouter.post('/pengaduan', createPengaduan);         // POST: Kirim data baru
-
-app.use('/api', publicRouter);
+app.use('/api', apiRouter);
 
 module.exports = app;

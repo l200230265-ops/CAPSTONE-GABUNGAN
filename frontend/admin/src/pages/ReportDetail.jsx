@@ -1,214 +1,239 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import axios from 'axios'
+import { useReports } from '../context/ReportsContext.jsx'
 import { REPORT_CATEGORIES } from '../data/categories.js'
 import { REPORT_STATUSES } from '../data/statuses.js'
+import { isDisplayableImage, normalizeImageSrc } from '../utils/imageSrc.js'
+import { labelTanggalUpdateSekarang } from '../utils/tanggalIndonesia.js'
 import '../App.css'
 
 export default function ReportDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  
-  const [report, setReport] = useState(null)
-  const [loading, setLoading] = useState(true)
-  
-  // State baru untuk mengontrol modal mana yang terbuka ('status' atau 'tanggapan')
-  const [activeModal, setActiveModal] = useState(null) 
-  
+  const { getById, updateReport } = useReports()
+  const report = getById(id)
+
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [draftStatus, setDraftStatus] = useState('')
   const [draftKategori, setDraftKategori] = useState('')
-  const [draftTanggapan, setDraftTanggapan] = useState('')
 
   useEffect(() => {
-    axios.get("http://127.0.0.1:8000/api/pengaduan/")
-      .then(res => {
-        const found = res.data.find(r => String(r.id) === String(id))
-        if (found) {
-          setReport(found)
-        } else {
-          navigate('/dashboard', { replace: true })
-        }
-      })
-      .catch(err => console.error(err))
-      .finally(() => setLoading(false))
-  }, [id, navigate])
+    if (!id || report) return
+    navigate('/dashboard', { replace: true })
+  }, [id, report, navigate])
 
-  if (loading) return <p>Memuat data...</p>
-  if (!report) return null
-
-  // Handler Buka Modal Status
-  function openStatusDialog() {
-    setDraftStatus(report.status || 'Belum diterima')
-    setDraftKategori(report.kategori || '')
-    setActiveModal('status')
+  if (!report) {
+    return null
   }
 
-  // Handler Buka Modal Tanggapan
-  function openTanggapanDialog() {
-    setDraftTanggapan(report.catatan || '')
-    setActiveModal('tanggapan')
+  const fotoUrls = (
+    Array.isArray(report.fotoUrls) ? report.fotoUrls : report.foto ? [report.foto] : []
+  )
+    .map(normalizeImageSrc)
+    .filter(isDisplayableImage)
+  const username = report.usernamePelapor ?? report.pelapor
+
+  function openDialog() {
+    setDraftStatus(report.status)
+    setDraftKategori(report.kategori)
+    setDialogOpen(true)
   }
 
-  // Menyimpan perubahan (Otomatis mendeteksi modal mana yang sedang aktif)
-  function saveDialog() {
-    const updatedData = {
-      // Jika modal status aktif, simpan status baru. Jika tidak, gunakan data lama.
-      status: activeModal === 'status' ? draftStatus : report.status,
-      kategori: activeModal === 'status' ? draftKategori : report.kategori,
-      // Jika modal tanggapan aktif, simpan catatan baru. Jika tidak, gunakan catatan lama.
-      catatan: activeModal === 'tanggapan' ? draftTanggapan : (report.catatan || '')
+  async function saveDialog() {
+    const patch = {
+      status: draftStatus,
+      kategori: draftKategori,
     }
-
-    axios.put(`http://127.0.0.1:8000/api/pengaduan/${id}`, updatedData)
-      .then(() => {
-        setReport({ ...report, ...updatedData })
-        setActiveModal(null)
-        alert(`${activeModal === 'status' ? 'Status' : 'Tanggapan'} berhasil diperbarui!`)
-      })
-      .catch(err => {
-        console.error(err)
-        setReport({ ...report, ...updatedData }) 
-        setActiveModal(null)
-        alert('Disimulasikan berhasil (Buat rute PUT di backend untuk simpan permanen)')
-      })
+    if (draftStatus !== report.status) {
+      Object.assign(patch, labelTanggalUpdateSekarang())
+    }
+    try {
+      await updateReport(report.id, patch)
+      setDialogOpen(false)
+    } catch {
+      alert('Gagal menyimpan perubahan. Coba lagi.')
+    }
   }
-
-  function handleDelete() {
-    if (!window.confirm("Apakah Anda yakin ingin menghapus laporan ini secara permanen?")) return;
-
-    axios.delete(`http://127.0.0.1:8000/api/pengaduan/${id}`)
-      .then(() => {
-        alert('Laporan berhasil dihapus')
-        navigate('/dashboard', { replace: true })
-      })
-      .catch(err => {
-        console.error(err)
-        alert('Disimulasikan terhapus (Buat rute DELETE di backend)')
-        navigate('/dashboard', { replace: true })
-      })
-  }
-
-  // Logika Pengunci: Admin tidak bisa memberi tanggapan jika status masih "Belum diterima" atau "MENUNGGU"
-  const isTanggapanLocked = 
-    (report.status || '').toLowerCase() === 'belum diterima' || 
-    (report.status || '').toLowerCase() === 'menunggu';
 
   return (
     <div className="report-detail">
       <div className="report-detail__topbar">
-        <button type="button" className="report-detail__close" onClick={() => navigate(-1)} aria-label="Kembali">Close</button>
+        <button
+          type="button"
+          className="report-detail__close"
+          onClick={() => navigate(-1)}
+          aria-label="Kembali"
+        >
+          Close
+        </button>
         <div className="report-detail__pill">Detail Laporan</div>
       </div>
 
       <article className="report-detail__card">
         <dl className="report-detail__list">
-          <div className="report-detail__row"><dt>Pelapor</dt><dd>{report.pelapor}</dd></div>
-          <div className="report-detail__row"><dt>Alamat</dt><dd>{report.alamat}</dd></div>
-          <div className="report-detail__row"><dt>Tanggal</dt><dd>{report.tanggal}</dd></div>
-          <div className="report-detail__row"><dt>Judul</dt><dd>{report.judul}</dd></div>
-          <div className="report-detail__row"><dt>Kategori</dt><dd>{report.kategori}</dd></div>
-          <div className="report-detail__row"><dt>Deskripsi</dt><dd>{report.deskripsi}</dd></div>
+          <div className="report-detail__row">
+            <dt>Pelapor</dt>
+            <dd>{report.pelapor}</dd>
+          </div>
+          <div className="report-detail__row">
+            <dt>Username pelapor</dt>
+            <dd>{username}</dd>
+          </div>
+          <div className="report-detail__row">
+            <dt>Alamat</dt>
+            <dd>{report.alamat}</dd>
+          </div>
+          <div className="report-detail__row">
+            <dt>Tanggal</dt>
+            <dd>{report.tanggalLabel}</dd>
+          </div>
+          {report.tanggalUpdateLabel ? (
+            <div className="report-detail__row">
+              <dt>Tanggal update</dt>
+              <dd>{report.tanggalUpdateLabel}</dd>
+            </div>
+          ) : null}
+          <div className="report-detail__row">
+            <dt>Judul</dt>
+            <dd>{report.judul}</dd>
+          </div>
+          <div className="report-detail__row">
+            <dt>Kategori</dt>
+            <dd>{report.kategori}</dd>
+          </div>
+          <div className="report-detail__row">
+            <dt>Deskripsi</dt>
+            <dd>{report.deskripsi}</dd>
+          </div>
           <div className="report-detail__row">
             <dt>Status</dt>
-            <dd><span className={`report-detail__status-pill report-detail__status-pill--${badgeKind(report.status)}`}>{report.status}</span></dd>
-          </div>
-          <div className="report-detail__row report-detail__row--block">
-            <dt>Tanggapan Admin</dt>
-            <dd><strong>{report.catatan || 'Belum ada tanggapan'}</strong></dd>
+            <dd>
+              <span
+                className={`report-detail__status-pill report-detail__status-pill--${badgeKind(
+                  report.status,
+                )}`}
+              >
+                {report.status}
+              </span>
+            </dd>
           </div>
           <div className="report-detail__row report-detail__row--block">
             <dt>Foto</dt>
-            <dd className="report-detail__foto">{report.fotoLabel || '-'}</dd>
+            <dd className="report-detail__foto-wrap">
+              {fotoUrls.length > 0 ? (
+                <div className="report-detail__foto-grid">
+                  {fotoUrls.map((url, index) => (
+                    <div key={`${report.id}-foto-${index}`} className="report-detail__foto-item">
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="report-detail__foto-link"
+                        title="Buka lampiran"
+                      >
+                        <img src={url} alt="Lampiran laporan" className="report-detail__foto-img" />
+                      </a>
+                      {url.startsWith('http') ? (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="report-detail__foto-url"
+                        >
+                          {url}
+                        </a>
+                      ) : (
+                        <span className="report-detail__foto-hint">Lampiran gambar laporan</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <span className="report-detail__foto">{report.fotoLabel}</span>
+              )}
+            </dd>
           </div>
         </dl>
 
-        {/* Pemisahan Tombol Aksi */}
-        <div className="report-card__actions--row" style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
-          <button type="button" className="aduin-btn aduin-btn--tan" onClick={openStatusDialog}>
-            Ubah Status
-          </button>
-          
-          <button 
-            type="button" 
-            className="aduin-btn aduin-btn--primary" 
-            style={{ 
-              backgroundColor: isTanggapanLocked ? '#cccccc' : '#17a2b8', 
-              cursor: isTanggapanLocked ? 'not-allowed' : 'pointer',
-              color: isTanggapanLocked ? '#666666' : 'white'
-            }} 
-            onClick={openTanggapanDialog}
-            disabled={isTanggapanLocked}
-            title={isTanggapanLocked ? "Ubah status terlebih dahulu untuk memberi tanggapan" : "Beri tanggapan"}
-          >
-            Beri Tanggapan
-          </button>
-
-          <button type="button" className="aduin-btn aduin-btn--bad" style={{ backgroundColor: 'red', color: 'white', marginLeft: 'auto' }} onClick={handleDelete}>
-            Hapus Laporan
-          </button>
-        </div>
+        <button type="button" className="aduin-btn aduin-btn--tan report-detail__btn" onClick={openDialog}>
+          Ubah Status
+        </button>
       </article>
 
-      {/* RENDER MODAL DINAMIS */}
-      {activeModal !== null && (
+      {dialogOpen ? (
         <div className="report-detail__backdrop" role="presentation">
-          <button type="button" className="report-detail__backdrop-hit" onClick={() => setActiveModal(null)} />
-          <div className="report-detail__modal" role="dialog" onClick={(e) => e.stopPropagation()}>
-            <h2 className="report-detail__modal-title">
-              {activeModal === 'status' ? 'Ubah Status Laporan' : 'Kirim Tanggapan ke Pelapor'}
+          <button
+            type="button"
+            className="report-detail__backdrop-hit"
+            aria-label="Tutup"
+            onClick={() => setDialogOpen(false)}
+          />
+          <div
+            className="report-detail__modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-detail-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="report-detail-modal-title" className="report-detail__modal-title">
+              Ubah status &amp; kategori
             </h2>
-            
-            {/* Form Modal Status */}
-            {activeModal === 'status' && (
-              <>
-                <label className="aduin-field">
-                  <span className="report-detail__label">Ubah Status</span>
-                  <select className="aduin-input report-detail__select" value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)}>
-                    {REPORT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </label>
-                <label className="aduin-field">
-                  <span className="report-detail__label">Kategori (Opsional)</span>
-                  <select className="aduin-input report-detail__select" value={draftKategori} onChange={(e) => setDraftKategori(e.target.value)}>
-                    {REPORT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </label>
-              </>
-            )}
-
-            {/* Form Modal Tanggapan */}
-            {activeModal === 'tanggapan' && (
-              <label className="aduin-field">
-                <span className="report-detail__label">Isi Tanggapan</span>
-                <textarea 
-                  className="aduin-input" 
-                  rows="4" 
-                  style={{ width: '100%', padding: '10px', resize: 'vertical' }}
-                  placeholder="Contoh: Tim desa sudah menuju ke lokasi untuk melakukan perbaikan..."
-                  value={draftTanggapan} 
-                  onChange={(e) => setDraftTanggapan(e.target.value)}
-                />
-              </label>
-            )}
-
+            <label className="aduin-field">
+              <span className="report-detail__label">Status</span>
+              <select
+                className="aduin-input report-detail__select"
+                value={draftStatus}
+                onChange={(e) => setDraftStatus(e.target.value)}
+              >
+                {REPORT_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="aduin-field">
+              <span className="report-detail__label">Kategori</span>
+              <select
+                className="aduin-input report-detail__select"
+                value={draftKategori}
+                onChange={(e) => setDraftKategori(e.target.value)}
+              >
+                {REPORT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="report-detail__modal-actions">
-              <button type="button" className="aduin-btn aduin-btn--tan" onClick={() => setActiveModal(null)}>Batal</button>
-              <button type="button" className="aduin-btn aduin-btn--primary" onClick={saveDialog}>Simpan</button>
+              <button type="button" className="aduin-btn aduin-btn--tan" onClick={() => setDialogOpen(false)}>
+                Batal
+              </button>
+              <button type="button" className="aduin-btn aduin-btn--primary" onClick={saveDialog}>
+                Simpan
+              </button>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
 
 function badgeKind(status) {
   switch (status) {
-    case 'Belum diterima': return 'new'       
-    case 'Diterima': return 'accepted'   
-    case 'Diproses': return 'progress'   
-    case 'Selesai': return 'done'       
-    case 'Ditolak': return 'bad'
-    default: return 'new'
+    case 'Belum diterima':
+      return 'new'
+    case 'Diterima':
+      return 'accepted'
+    case 'Diproses':
+      return 'progress'
+    case 'Selesai':
+      return 'done'
+    case 'Ditolak':
+      return 'bad'
+    default:
+      return 'new'
   }
 }

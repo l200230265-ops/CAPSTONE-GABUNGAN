@@ -26,7 +26,6 @@ export default function Splash() {
         </div>
 
         <div className="splash-page__actions">
-          {/* Tombol Login Tetap Dipertahankan */}
           <button
             type="button"
             className="aduin-btn aduin-btn--primary splash-page__login"
@@ -35,7 +34,13 @@ export default function Splash() {
             Login
           </button>
 
-          {/* PERHATIAN: Tombol Sign Up telah dihapus sepenuhnya dari sini demi keamanan portal Admin */}
+          <button
+            type="button"
+            className="aduin-btn aduin-btn--primary splash-page__signup"
+            onClick={() => navigate('/register')}
+          >
+            Sign Up
+          </button>
         </div>
       </div>
     </div>

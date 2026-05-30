@@ -33,7 +33,7 @@ model Pengaduan {
   deskripsi   String        @db.Text
   kategori    String
   alamat      String
-  foto        String?       
+  foto        String?       @db.LongText
   
   // PERUBAHAN: Status menjadi tipe teks (String) dan penambahan kolom catatan tanggapan
   status      String        @default("Belum diterima")

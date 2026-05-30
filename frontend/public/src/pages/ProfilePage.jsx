@@ -1,177 +1,125 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState } from 'react'
+import backIcon from '../assets/logo-kembali.png'
 import defaultAvatar from '../assets/default-avatar.png'
+import namaIcon from '../assets/nama-pengguna.png'
+import alamatIcon from '../assets/alamat.png'
+import teleponIcon from '../assets/nomor-telepon.png'
+import statusIcon from '../assets/status.png'
+import editProfilIcon from '../assets/edit-profil.png'
 
-export default function ProfilePage({ user, onBack, onPhotoChange, onUpdateProfile }) {
-  // State untuk menyimpan data isian yang diketik user
-  const [address, setAddress] = useState(user?.address || '')
-  const [phone, setPhone] = useState(user?.phone || '')
-  
-  const fileInputRef = useRef(null)
+function ProfilePage({ user, onBack, onPhotoChange, onUpdateProfile }) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [address, setAddress] = useState(user.address || '')
+  const [phone, setPhone] = useState(
+    user.phone?.startsWith('+62') ? user.phone : '+62'
+  )
+  const [errorMessage, setErrorMessage] = useState('')
 
-  // ====================================================================
-  // PERBAIKAN 1: Sinkronisasi Otomatis Saat Refresh (Anti-Blank)
-  // Memaksa input form terisi ulang ketika data dari App.jsx sudah siap
-  // ====================================================================
-  useEffect(() => {
-    if (user) {
-      setAddress(user.address || '')
-      setPhone(user.phone || '')
-    }
-  }, [user])
-
-  // Fungsi saat tombol Simpan ditekan
-  const handleSave = () => {
-    // Cegah penyimpanan jika kosong
-    if (!address.trim() || !phone.trim()) {
-      alert('⚠️ Alamat dan Nomor Telepon wajib diisi dengan lengkap!')
-      return
-    }
-
-    onUpdateProfile({
-      address: address,
-      phone: phone
-    })
-    // Notifikasi berhasil
-    alert('✅ Profil berhasil diperbarui dan dikunci ke sistem!')
+  const showError = (message) => {
+    setErrorMessage(message)
+    setTimeout(() => setErrorMessage(''), 3000)
   }
 
-  // Fungsi untuk menangani file foto
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      // ====================================================================
-      // PERBAIKAN 2: Batasi Ukuran Foto Maksimal 2MB (Anti-Error LocalStorage)
-      // ====================================================================
-      if (file.size > 2 * 1024 * 1024) {
-        alert('❌ Gagal! Ukuran foto terlalu besar. Maksimal ukuran foto adalah 2MB.')
-        e.target.value = '' // Reset input agar tidak nyangkut
-        return
-      }
-
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        onPhotoChange(reader.result)
-        alert('📷 Foto profil siap! Jangan lupa klik "Simpan Perubahan" di bawah.')
-      }
-      reader.readAsDataURL(file)
+  const handlePhoneChange = (value) => {
+    let cleaned = value.replace(/[^\d+]/g, '')
+    if (!cleaned.startsWith('+62')) {
+      cleaned = '+62' + cleaned.replace(/^\+?62?/, '')
     }
+    if (cleaned.length > 15) return
+    setPhone(cleaned)
   }
+
+  const handleSaveProfile = () => {
+    if (!address.trim()) { showError('Alamat wajib diisi'); return }
+    if (phone.length < 11 || !phone.startsWith('+62')) {
+      showError('Nomor telepon harus diawali +62 dan valid'); return
+    }
+    if (onUpdateProfile) onUpdateProfile({ address: address.trim(), phone })
+    setIsEditing(false)
+    alert('Profil berhasil diperbarui!')
+  }
+
+  const fields = [
+    { icon: namaIcon,    label: 'Nama Pengguna', value: user.name,              editable: false },
+    { icon: alamatIcon,  label: 'Alamat',        value: user.address || 'Belum diisi', editable: true,
+      editEl: <input type="text" className="profile-edit-input" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Masukkan alamat" /> },
+    { icon: teleponIcon, label: 'Nomor Telepon', value: user.phone  || 'Belum diisi', editable: true,
+      editEl: <input type="text" className="profile-edit-input" value={phone}   onChange={(e) => handlePhoneChange(e.target.value)} placeholder="+628123456789" /> },
+    { icon: statusIcon,  label: 'Status',        value: user.role   || 'Pelapor',     editable: false },
+  ]
 
   return (
-    <section className="public-screen profile-user-page" style={{ padding: '20px', maxWidth: '900px', margin: '0 auto' }}>
-      
-      {/* HEADER */}
-      <header className="profile-user-page__header" style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '30px' }}>
-        <button 
-          onClick={onBack} 
-          className="aduin-btn" 
-          style={{ padding: '8px 15px', borderRadius: '8px', border: '1px solid #ccc', background: 'white', cursor: 'pointer', fontWeight: 'bold' }}
-        >
-          ← Kembali
+    <section className="profile-screen">
+
+      {/* TOPBAR — pojok kiri */}
+      <div className="profile-topbar">
+        <button className="profile-back-btn" type="button" onClick={onBack} aria-label="Kembali">
+          <img src={backIcon} alt="Kembali" className="profile-back-icon" />
         </button>
         <div>
-          <h2 style={{ fontSize: '24px', margin: 0, color: '#2c3e50' }}>Profil</h2>
-          <p style={{ margin: 0, color: '#7f8c8d', fontSize: '14px' }}>Kelola informasi akun Anda</p>
+          <h1 className="profile-topbar__title">Profil</h1>
+          <p className="profile-topbar__sub">Kelola informasi akun Anda</p>
         </div>
-      </header>
+      </div>
 
-      <div className="profile-user-page__content" style={{ display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
-        
-        {/* KOLOM KIRI: Foto & Identitas Singkat */}
-        <div className="profile-user-page__sidebar" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '200px' }}>
-          <div 
-            className="profile-user-page__avatar-wrapper" 
-            style={{ width: '130px', height: '130px', borderRadius: '50%', overflow: 'hidden', border: '4px solid #ecf0f1', marginBottom: '15px', boxShadow: '0 4px 10px rgba(0,0,0,0.1)' }}
-          >
-            <img src={user?.photo || defaultAvatar} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      {errorMessage && <div className="popup-error profile-error">{errorMessage}</div>}
+
+      {/* BODY: avatar kiri, card kanan */}
+      <div className="profile-body">
+
+        {/* KIRI — avatar */}
+        <div className="profile-left">
+          <label className="profile-avatar-wrap">
+            <img
+              src={user.photo || defaultAvatar}
+              alt="Foto Profil"
+              className="profile-avatar-img"
+            />
+            <input
+              type="file" accept="image/*" className="upload-photo-input"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file && onPhotoChange) onPhotoChange(URL.createObjectURL(file))
+              }}
+            />
+          </label>
+          <h2 className="profile-avatar-name">{user.name}</h2>
+          <p className="profile-avatar-email">{user.email}</p>
+        </div>
+
+        {/* KANAN — card + button */}
+        <div className="profile-right">
+          <div className="profile-card">
+            {fields.map((f, i) => (
+              <div key={i} className={`profile-row${i < fields.length - 1 ? ' profile-row--border' : ''}`}>
+                <div className="profile-row__icon-wrap">
+                  <img src={f.icon} alt="" aria-hidden className="profile-row__icon" />
+                </div>
+                <div className="profile-row__body">
+                  <span className="profile-row__label">{f.label}</span>
+                  {isEditing && f.editable ? f.editEl : (
+                    <span className="profile-row__value">{f.value}</span>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-          
-          {/* Tombol Khusus Upload Foto */}
-          <button 
+
+          <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            style={{ padding: '8px 16px', fontSize: '13px', fontWeight: 'bold', color: '#87b8b4', background: 'transparent', border: '2px solid #87b8b4', borderRadius: '20px', cursor: 'pointer', marginBottom: '15px', transition: 'all 0.2s' }}
-            onMouseOver={(e) => { e.target.style.background = '#87b8b4'; e.target.style.color = 'white'; }}
-            onMouseOut={(e) => { e.target.style.background = 'transparent'; e.target.style.color = '#87b8b4'; }}
+            className="profile-action-btn"
+            onClick={isEditing ? handleSaveProfile : () => setIsEditing(true)}
           >
-            📷 Unggah Foto
+            {!isEditing && (
+              <img src={editProfilIcon} alt="" aria-hidden className="profile-action-btn__icon" />
+            )}
+            {isEditing ? 'Simpan Profil' : 'Edit Profil'}
           </button>
-          
-          {/* Input file tersembunyi */}
-          <input type="file" accept="image/png, image/jpeg" ref={fileInputRef} onChange={handlePhotoUpload} hidden />
-          
-          <h3 style={{ margin: '0 0 5px 0', color: '#2c3e50' }}>{user?.username}</h3>
-          <p style={{ margin: 0, color: '#7f8c8d', fontSize: '14px' }}>{user?.email}</p>
         </div>
 
-        {/* KOLOM KANAN: Formulir Data Diri Langsung */}
-        <div className="profile-user-page__main" style={{ flex: 1, minWidth: '300px', background: 'white', padding: '30px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          
-          <div className="profile-info-list" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            
-            {/* Field: Nama Pengguna (Terkunci) */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #eee', paddingBottom: '15px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', minWidth: '150px' }}>
-                <span style={{ background: '#f8f9fa', padding: '10px', borderRadius: '8px', fontSize: '18px' }}>👤</span>
-                <span style={{ color: '#7f8c8d', fontWeight: '500' }}>Nama Pengguna</span>
-              </div>
-              <span style={{ fontWeight: '600', color: '#2c3e50' }}>{user?.fullName || user?.username}</span>
-            </div>
-
-            {/* Field: Alamat (Input Bebas) */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #eee', paddingBottom: '15px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', minWidth: '150px' }}>
-                <span style={{ background: '#f8f9fa', padding: '10px', borderRadius: '8px', fontSize: '18px' }}>📍</span>
-                <span style={{ color: '#7f8c8d', fontWeight: '500' }}>Alamat</span>
-              </div>
-              <input 
-                type="text" 
-                placeholder="Ketik alamat Anda..."
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                style={{ flex: 1, padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', maxWidth: '55%', textAlign: 'right', outlineColor: '#87b8b4', fontWeight: '500', color: '#2c3e50' }}
-              />
-            </div>
-
-            {/* Field: Nomor Telepon (Input Bebas) */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #eee', paddingBottom: '15px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', minWidth: '150px' }}>
-                <span style={{ background: '#f8f9fa', padding: '10px', borderRadius: '8px', fontSize: '18px' }}>📞</span>
-                <span style={{ color: '#7f8c8d', fontWeight: '500' }}>Nomor Telepon</span>
-              </div>
-              <input 
-                type="tel" 
-                placeholder="Ketik no telepon..."
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                style={{ flex: 1, padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', maxWidth: '55%', textAlign: 'right', outlineColor: '#87b8b4', fontWeight: '500', color: '#2c3e50' }}
-              />
-            </div>
-
-            {/* Field: Status (Terkunci) */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #eee', paddingBottom: '15px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', minWidth: '150px' }}>
-                <span style={{ background: '#f8f9fa', padding: '10px', borderRadius: '8px', fontSize: '18px' }}>🛡️</span>
-                <span style={{ color: '#7f8c8d', fontWeight: '500' }}>Status</span>
-              </div>
-              <span style={{ fontWeight: '600', color: '#2c3e50' }}>{user?.role || 'Pelapor'}</span>
-            </div>
-
-            {/* Tombol Simpan Perubahan */}
-            <button 
-              onClick={handleSave}
-              className="aduin-btn"
-              style={{ marginTop: '10px', width: '100%', padding: '14px', backgroundColor: '#87b8b4', color: 'white', borderRadius: '8px', border: 'none', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px', transition: 'background 0.3s' }}
-              onMouseOver={(e) => e.target.style.backgroundColor = '#6d9c98'}
-              onMouseOut={(e) => e.target.style.backgroundColor = '#87b8b4'}
-            >
-              💾 Simpan Perubahan
-            </button>
-
-          </div>
-
-        </div>
       </div>
     </section>
   )
 }
+
+export default ProfilePage

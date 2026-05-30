@@ -1,36 +1,25 @@
 const prisma = require('../../config/database');
+const { mapPengaduanToAdmin } = require('../../utils/reportFormatter');
+const { deleteStoredFile } = require('../../utils/saveBase64Image');
 
-// Mengambil semua laporan untuk ditampilkan di Dashboard Admin
 const getAllPengaduan = async (req, res) => {
   try {
     const data = await prisma.pengaduan.findMany({
-      include: { pelapor: true },
-      orderBy: { createdAt: 'desc' } // Urutkan dari laporan yang paling baru
+      include: {
+        pelapor: {
+          select: { id: true, nama: true, username: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
     });
-    
-    // Format data agar sesuai persis dengan kebutuhan tabel Dashboard Frontend
-    const formatted = data.map(item => ({
-      id: item.id,
-      judul: item.judul,
-      deskripsi: item.deskripsi,
-      kategori: item.kategori,
-      alamat: item.alamat,
-      foto: item.foto,
-      status: item.status,
-      catatan: item.catatan, 
-      createdAt: item.createdAt, 
-      // Proteksi aman jika suatu saat user terhapus tapi laporannya masih ada
-      pelapor: item.pelapor ? item.pelapor.nama : 'Pengguna Anonim' 
-    }));
-    
-    res.status(200).json(formatted);
+
+    res.status(200).json(data.map(mapPengaduanToAdmin));
   } catch (error) {
-    console.error("Error di getAllPengaduan:", error);
-    res.status(500).json({ message: "Gagal mengambil data laporan" });
+    console.error('Error di getAllPengaduan:', error);
+    res.status(500).json({ message: 'Gagal mengambil data laporan' });
   }
 };
 
-// Mengupdate status dan menyimpan catatan tanggapan Admin
 const updatePengaduan = async (req, res) => {
   try {
     const { id } = req.params;
@@ -38,27 +27,37 @@ const updatePengaduan = async (req, res) => {
 
     const updated = await prisma.pengaduan.update({
       where: { id: String(id) },
-      data: { status, kategori, catatan }
+      data: { status, kategori, catatan },
+      include: {
+        pelapor: {
+          select: { id: true, nama: true, username: true },
+        },
+      },
     });
 
-    res.status(200).json({ message: "Laporan berhasil diupdate", data: updated });
+    res.status(200).json({
+      message: 'Laporan berhasil diupdate',
+      data: mapPengaduanToAdmin(updated),
+    });
   } catch (error) {
-    console.error("Error di updatePengaduan:", error);
-    res.status(500).json({ message: "Gagal mengupdate laporan" });
+    console.error('Error di updatePengaduan:', error);
+    res.status(500).json({ message: 'Gagal mengupdate laporan' });
   }
 };
 
-// Menghapus laporan secara permanen
 const deletePengaduan = async (req, res) => {
   try {
     const { id } = req.params;
-    await prisma.pengaduan.delete({ 
-      where: { id: String(id) } 
+    const existing = await prisma.pengaduan.findUnique({ where: { id: String(id) } });
+    if (existing?.foto) deleteStoredFile(existing.foto);
+
+    await prisma.pengaduan.delete({
+      where: { id: String(id) },
     });
-    res.status(200).json({ message: "Laporan berhasil dihapus permanen" });
+    res.status(200).json({ message: 'Laporan berhasil dihapus permanen' });
   } catch (error) {
-    console.error("Error di deletePengaduan:", error);
-    res.status(500).json({ message: "Gagal menghapus laporan" });
+    console.error('Error di deletePengaduan:', error);
+    res.status(500).json({ message: 'Gagal menghapus laporan' });
   }
 };
 
