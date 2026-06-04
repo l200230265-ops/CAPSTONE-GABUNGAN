@@ -59,7 +59,7 @@ export default function Login() {
       localStorage.setItem('currentUser', JSON.stringify(res.user))
       navigate('/dashboard', { replace: true })
     } catch (err) {
-      setError(err.message || 'Login gagal')
+      setError(err.message || 'Gagal masuk')
     } finally {
       setSubmitting(false)
     }
@@ -118,7 +118,7 @@ export default function Login() {
             className="aduin-btn aduin-btn--primary login-page__submit"
             disabled={submitting}
           >
-            {submitting ? 'Memproses…' : 'Login'}
+            {submitting ? 'Memproses…' : 'Masuk'}
           </button>
         </form>
       </main>

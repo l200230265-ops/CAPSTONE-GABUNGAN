@@ -163,7 +163,7 @@ function SignupPage({ onSubmit, onLogin }) {
             className="btn primary full"
             type="submit"
           >
-            Daftar
+            Daftar Akun
           </button>
 
           {/* PINDAH LOGIN */}

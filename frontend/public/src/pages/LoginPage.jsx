@@ -89,7 +89,7 @@ function LoginPage({ onSubmit, onSignup }) {
             className="link-btn"
             onClick={onSignup}
           >
-            Belum punya akun? Buat Akun
+            Belum punya akun? Daftar Akun
           </button>
         </div>
 

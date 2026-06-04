@@ -1,9 +1,11 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 /* Global ADUIN theme — sama dengan admin (warm gradient + tipografi) */
 :root {
   --aduin-bg-topleft: #eef8fb;
   --aduin-bg-mid: #f2f7f5;
   --aduin-bg-bottom: #e3efe9;
   --aduin-cream: #f5f0e6;
+  --aduin-sage: #5e8d7e;
   --aduin-teal: #82bdb5;
   --aduin-teal-dark: #5fa89f;
   --aduin-logout: #d9a7a7;
@@ -15,11 +17,11 @@
   --aduin-input-border: rgba(255, 255, 255, 0.25);
   --aduin-card-tan: rgba(17, 92, 105, 0.45);
   --aduin-text: #524c4c;
-  --aduin-muted: rgba(255, 255, 255, 0.85);
+  --aduin-muted: rgba(58, 69, 64, 0.72);
   --aduin-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
   --aduin-radius: clamp(12px, 3vw, 18px);
   --aduin-radius-pill: 999px;
-  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-logo: 'Permanent Marker', cursive;
 

@@ -19,6 +19,7 @@ app.use(
 const { getAllPengaduan, updatePengaduan, deletePengaduan } = require('./controllers/admin/pengaduanController');
 const { getAllUsers, deleteUser } = require('./controllers/admin/userController');
 const { getMyPengaduan, createPengaduan, deleteMyPengaduan } = require('./controllers/public/pengaduanController');
+const { getStatistikPengaduan } = require('./controllers/public/statistikController');
 const { updateProfile } = require('./controllers/public/userController');
 const { register, login } = require('./controllers/auth/authController');
 
@@ -27,6 +28,9 @@ const apiRouter = express.Router();
 // Auth
 apiRouter.post('/auth/register', register);
 apiRouter.post('/auth/login', login);
+
+// Statistik publik (landing page) — data sama dengan daftar laporan admin
+apiRouter.get('/pengaduan/statistik', getStatistikPengaduan);
 
 // Admin — semua laporan
 apiRouter.get('/pengaduan', getAllPengaduan);

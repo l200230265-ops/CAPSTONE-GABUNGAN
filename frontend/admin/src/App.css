@@ -1,36 +1,31 @@
 @import url('https://fonts.googleapis.com/css2?family=Knewave&display=swap');
 
+/* Splash.css */
+
 .splash-wrapper {
-  height: 100svh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  min-height: 100vh; /* Pastikan tinggi minimal memenuhi layar */
+  width: 100%;
+  background: transparent !important; /* Paksa transparan */
 }
 
 .splash-page {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-direction: row; /* Ubah ke row untuk tampilan kiri-kanan */
   align-items: center;
   justify-content: center;
-
-  /* Geser seluruh isi sedikit ke atas */
-  transform: translateY(-80px);
-
-  max-width: 25rem;
+  max-width: 60rem;
   margin: 0 auto;
   width: 100%;
-
-  text-align: center;
-  padding: clamp(1.25rem, 4vw, 2.5rem);
+  padding: 2rem;
+  background: transparent; /* Pastikan transparan agar background body terlihat */
 }
 
-/* LOGO / GAMBAR */
+/* Biarkan area gambar lebih fleksibel */
 .splash-page__art {
-  display: flex;
-  justify-content: center;
+  order: 1; /* Gambar di posisi 1 */
   width: 100%;
-  margin-top: 5vh;
+  max-width: 500px;
 }
 
 .splash-illustration {
@@ -38,9 +33,10 @@
   height: auto;
 }
 
-/* BRAND */
 .splash-page__brand {
-  margin: 1.5rem 0;
+  order: 2; /* Teks di posisi 2 */
+  text-align: left; /* Sesuaikan dengan ss */
+  width: 100%;
 }
 
 .splash-page__tagline {
@@ -1000,7 +996,7 @@
 }
 
 .dashboard__table tbody tr:hover {
-  background: #85bfbf;
+  background: #2a4b4b;
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
 }
@@ -2432,12 +2428,13 @@
 }
 
 .dashboard__greeting {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: clamp(1.75rem, 4.5vw, 2.35rem);
-  font-weight: 700;
-  color: var(--aduin-sage-dark);
-  line-height: 1.15;
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 2.5rem; 
+  color: var(--aduin-sage);
+  letter-spacing: -0.02em;
+  /* Tambahkan margin-bottom negatif untuk menarik teks ke atas */
+  margin-bottom: 0.5rem; 
 }
 
 .dashboard__greeting-name {
@@ -2445,9 +2442,10 @@
 }
 
 .dashboard__subgreeting {
-  margin: 0.35rem 0 0;
-  font-size: clamp(0.9rem, 2.2vw, 1rem);
+  font-family: 'Inter', sans-serif;
+  font-size: 1.1rem;
   color: var(--aduin-muted);
+  margin-top: 0rem;
 }
 
 .dashboard__hero-user {
@@ -2727,18 +2725,20 @@
 .dashboard__table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border-radius: 14px;
-  background: #fff;
-  border: 1px solid rgba(94, 141, 126, 0.15);
-  box-shadow: var(--aduin-shadow);
+  /* Hapus background dan border di bawah ini */
+  background: transparent; 
+  border: none;
+  box-shadow: none;
 }
 
 .dashboard__table--aduin {
   width: 100%;
   min-width: min(100%, 680px);
-  border-collapse: collapse;
-  border-spacing: 0;
+  border-collapse: separate;
+  border-spacing: 0 15px; /* Jarak antar laporan */
   margin: 0;
+  /* Pastikan background transparan */
+  background: transparent; 
 }
 
 @media (min-width: 720px) {
@@ -2761,7 +2761,8 @@
 .dashboard__table--aduin tbody td {
   background: #fff;
   vertical-align: middle;
-  padding: 14px;
+  /* Ubah padding di bawah ini, misalnya dari 11px menjadi 20px atau 24px */
+  padding: 24px 11px; 
   border-bottom: 1px solid rgba(94, 141, 126, 0.12);
   color: var(--aduin-text);
   white-space: normal;

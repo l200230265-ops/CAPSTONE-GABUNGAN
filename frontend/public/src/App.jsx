@@ -129,7 +129,7 @@ function App() {
       alert(`Selamat datang, ${res.user.username}!`)
       setScreen('home')
     } catch (err) {
-      alert(err.message || 'Login gagal')
+      alert(err.message || 'Gagal masuk')
     }
   }
 
@@ -144,7 +144,7 @@ function App() {
           nama: fullName?.trim() || username.trim(),
         }),
       })
-      alert('Pendaftaran berhasil! Silakan login.')
+      alert('Pendaftaran berhasil! Silakan masuk.')
       setScreen('login')
     } catch (err) {
       alert(err.message || 'Pendaftaran gagal')
@@ -153,7 +153,7 @@ function App() {
 
   const handleSubmitReport = async (report) => {
     if (!user.id) {
-      alert('Silakan login terlebih dahulu.')
+      alert('Silakan masuk terlebih dahulu.')
       setScreen('login')
       return
     }
@@ -346,7 +346,7 @@ function App() {
     <div
       className={`public-app${
         showNav ? ' public-app--with-nav' : ''
-      }`}
+      }${screen === 'landing' ? ' public-app--marketing' : ''}`}
     >
       {showNav ? (
         <MobileAppBar

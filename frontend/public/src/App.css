@@ -16,6 +16,18 @@
   background: transparent !important;
 }
 
+/* Landing marketing — lebar penuh, tanpa padding wrapper */
+.public-app--marketing {
+  background: transparent !important;
+}
+
+.public-app--marketing .public-main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
 .public-app--with-nav .public-main {
   margin-left: 240px;
   width: calc(100% - 240px);
@@ -399,24 +411,25 @@ textarea.field.area {
   min-width: 0;
 }
 
-.dashboard-home__title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: clamp(1.45rem, 3.8vw, 2rem);
-  font-weight: 700;
-  color: var(--aduin-brown-text, #3d2f2a);
-  line-height: 1.2;
+.dashboard-home__title  {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 2.5rem; 
+  color: var(--aduin-sage);
+  letter-spacing: -0.02em;
+  /* Tambahkan margin-bottom negatif untuk menarik teks ke atas */
+  margin-bottom: 0.5rem; 
 }
 
-.dashboard-home__name {
-  color: #82bdb5;
+.dashboard-home__name{
+  color: var(--aduin-sage);
 }
 
-.dashboard-home__sub {
-  margin: 0.35rem 0 0;
-  font-size: 0.92rem;
-  color: #7a726d;
-  font-weight: 500;
+.dashboard-home__sub{
+  font-family: 'Inter', sans-serif;
+  font-size: 1.1rem;
+  color: var(--aduin-muted);
+  margin-top: 0rem;
 }
 
 .dashboard-home__user-chip {

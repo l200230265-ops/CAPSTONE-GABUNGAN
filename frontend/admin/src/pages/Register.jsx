@@ -96,14 +96,14 @@ export default function Register() {
             type="submit"
             className="aduin-btn aduin-btn--primary register-page__submit"
           >
-            Sign up
+            Daftar Akun
           </button>
         </form>
 
         <p className="register-page__login">
           Sudah punya akun?{' '}
           <Link to="/login" className="aduin-link aduin-link--inline">
-            Login
+            Masuk
           </Link>
         </p>
       </main>
